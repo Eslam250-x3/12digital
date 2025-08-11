@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مولد الأكواد</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+        }
+        /* Custom scrollbar for better aesthetics */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #2d3748;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #4a5568;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #718096;
+        }
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white flex items-center justify-center min-h-screen p-4">
+
+    <div class="w-full max-w-2xl mx-auto p-6 bg-gray-800 rounded-2xl shadow-2xl">
+        <h1 class="text-3xl font-bold text-center mb-6 text-cyan-400">مولد الأكواد</h1>
+        
+        <!-- Input Section -->
+        <div class="flex flex-col sm:flex-row gap-4 mb-6">
+            <input type="number" id="countInput" placeholder="أدخل العدد المطلوب..." class="flex-grow bg-gray-700 text-white border-2 border-gray-600 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-300">
+            <button id="generateBtn" class="bg-cyan-600 hover:bg-cyan-700 text-white font-bold py-3 px-6 rounded-lg transition duration-300 ease-in-out transform hover:scale-105 shadow-lg">
+                إنشاء الأكواد
+            </button>
+        </div>
+
+        <!-- Status Message Area -->
+        <div id="status" class="text-center my-4 h-6"></div>
+
+        <!-- Action Buttons Container -->
+        <div id="actionButtons" class="flex justify-center gap-4 mb-4 hidden">
+            <button id="copyAllBtn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-5 rounded-lg transition duration-300">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline-block ml-2" viewBox="0 0 20 20" fill="currentColor"><path d="M7 9a2 2 0 012-2h6a2 2 0 012 2v6a2 2 0 01-2 2H9a2 2 0 01-2-2V9z"></path><path d="M5 3a2 2 0 00-2 2v6a2 2 0 002 2V5h6a2 2 0 00-2-2H5z"></path></svg>
+                نسخ الكل
+            </button>
+            <button id="downloadCsvBtn" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-5 rounded-lg transition duration-300">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline-block ml-2" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"></path></svg>
+                تحميل CSV
+            </button>
+        </div>
+
+        <!-- Results Area -->
+        <div id="resultsContainer" class="bg-gray-900/50 p-4 rounded-lg max-h-[50vh] overflow-y-auto">
+            <ul id="resultsList" class="space-y-3">
+                <!-- Codes will be inserted here -->
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // --- DOM Element Selection ---
+        const countInput = document.getElementById('countInput');
+        const generateBtn = document.getElementById('generateBtn');
+        const resultsList = document.getElementById('resultsList');
+        const statusDiv = document.getElementById('status');
+        const actionButtons = document.getElementById('actionButtons');
+        const copyAllBtn = document.getElementById('copyAllBtn');
+        const downloadCsvBtn = document.getElementById('downloadCsvBtn');
+
+        // --- Global State ---
+        let currentCodes = [];
+
+        // --- Event Listeners ---
+        generateBtn.addEventListener('click', fetchCodes);
+        countInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') fetchCodes();
+        });
+        copyAllBtn.addEventListener('click', copyAllCodes);
+        downloadCsvBtn.addEventListener('click', downloadCSV);
+
+        /**
+         * Fetches codes from the API based on the user's input.
+         */
+        async function fetchCodes() {
+            const count = countInput.value;
+
+            if (!count || count <= 0) {
+                showStatus('الرجاء إدخال عدد صحيح أكبر من صفر.', 'error');
+                return;
+            }
+
+            // --- Reset UI for new request ---
+            resultsList.innerHTML = '';
+            actionButtons.classList.add('hidden');
+            currentCodes = [];
+            showStatus('جاري جلب الأكواد...', 'loading');
+            generateBtn.disabled = true;
+            generateBtn.classList.add('opacity-50', 'cursor-not-allowed');
+
+            const apiUrl = `https://12digit.nagwa.com/get.bulk.codes/${count}/cps/cps.system/`;
+
+            try {
+                const response = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(apiUrl)}`);
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                
+                const data = await response.json();
+                const codes = JSON.parse(data.contents);
+
+                if (codes && Array.isArray(codes) && codes.length > 0) {
+                    currentCodes = codes; // Store codes globally
+                    showStatus(`تم العثور على ${codes.length} كود.`, 'success');
+                    displayCodes(codes);
+                    actionButtons.classList.remove('hidden'); // Show action buttons
+                } else {
+                    showStatus('لم يتم العثور على أكواد. قد تكون هناك مشكلة في المصدر.', 'error');
+                }
+
+            } catch (error) {
+                console.error('Fetch Error:', error);
+                showStatus('فشل في جلب الأكواد. تحقق من اتصالك بالإنترنت أو حاول مرة أخرى.', 'error');
+            } finally {
+                generateBtn.disabled = false;
+                generateBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        /**
+         * Displays the fetched codes in the list.
+         * @param {string[]} codes - An array of codes to display.
+         */
+        function displayCodes(codes) {
+            resultsList.innerHTML = ''; // Clear previous results
+            codes.forEach(code => {
+                const listItem = document.createElement('li');
+                listItem.className = 'flex items-center justify-between bg-gray-700 p-3 rounded-lg shadow-md transition duration-300 hover:bg-gray-600';
+
+                const codeText = document.createElement('span');
+                codeText.textContent = code;
+                codeText.className = 'text-lg font-mono tracking-widest';
+
+                const copyButton = document.createElement('button');
+                copyButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path d="M8 3a1 1 0 011-1h2a1 1 0 110 2H9a1 1 0 01-1-1z"></path><path d="M6 3a2 2 0 00-2 2v11a2 2 0 002 2h8a2 2 0 002-2V5a2 2 0 00-2-2H6z"></path></svg>`;
+                copyButton.className = 'bg-gray-500 hover:bg-green-600 text-white p-2 rounded-md transition duration-300';
+                copyButton.title = 'نسخ الكود';
+                
+                copyButton.onclick = () => copyToClipboard(code, copyButton);
+
+                listItem.appendChild(codeText);
+                listItem.appendChild(copyButton);
+                resultsList.appendChild(listItem);
+            });
+        }
+
+        /**
+         * Copies a given text to the clipboard and provides user feedback.
+         * @param {string} text - The text to copy.
+         * @param {HTMLButtonElement} buttonElement - The button that was clicked.
+         */
+        function copyToClipboard(text, buttonElement) {
+            const tempTextArea = document.createElement('textarea');
+            tempTextArea.value = text;
+            document.body.appendChild(tempTextArea);
+            tempTextArea.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempTextArea);
+
+            const originalContent = buttonElement.innerHTML;
+            buttonElement.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path></svg>`;
+            buttonElement.classList.remove('bg-gray-500', 'hover:bg-green-600');
+            buttonElement.classList.add('bg-green-700');
+
+            setTimeout(() => {
+                buttonElement.innerHTML = originalContent;
+                buttonElement.classList.remove('bg-green-700');
+                buttonElement.classList.add('bg-gray-500', 'hover:bg-green-600');
+            }, 1500);
+        }
+
+        /**
+         * Copies all generated codes to the clipboard.
+         */
+        function copyAllCodes() {
+            if (currentCodes.length === 0) return;
+            const allCodesString = currentCodes.join('\n');
+            copyToClipboard(allCodesString, copyAllBtn); // Reuse the copy logic
+        }
+
+        /**
+         * Triggers a download of the codes as a CSV file.
+         */
+        function downloadCSV() {
+            if (currentCodes.length === 0) return;
+            
+            let csvContent = "Code\r\n"; // CSV Header
+            csvContent += currentCodes.join("\r\n");
+            
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            link.setAttribute("href", url);
+            link.setAttribute("download", "codes.csv");
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        /**
+         * Displays a status message to the user.
+         * @param {string} message - The message to display.
+         * @param {'loading' | 'success' | 'error'} type - The type of message.
+         */
+        function showStatus(message, type) {
+            statusDiv.textContent = message;
+            statusDiv.className = 'text-center my-4 h-6 transition-colors duration-300 ';
+            switch (type) {
+                case 'success': statusDiv.classList.add('text-green-400'); break;
+                case 'error': statusDiv.classList.add('text-red-400'); break;
+                case 'loading': default: statusDiv.classList.add('text-yellow-400'); break;
+            }
+        }
+    </script>
+</body>
+</html>
